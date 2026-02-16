@@ -1,22 +1,15 @@
-# Core Dependencies
-fastapi==0.115.0
-uvicorn[standard]==0.32.0
-pydantic==2.9.0
-python-dotenv==1.0.1
+haystack-ai==2.24.1
+haystack_experimental==0.19.0
+sentence-transformers==5.2.2
+pypdf==6.7.0
+markdown-it-py==4.0.0
+mdit-plain==1.0.1
 
-# Haystack Framework
-haystack-ai==2.8.0
-haystack-experimental==0.3.0
+google-genai-haystack==3.4.0
+google-genai==1.63.0
 
-# Google Gemini Integration
-haystack-integrations-google-genai==1.0.0
-google-genai==0.3.0
-
-# Embeddings and NLP
-sentence-transformers==3.2.0
-
-# Document Processing
-pypdf==5.1.0
-
-# Additional utilities
-python-multipart==0.0.12
+fastapi==0.129.0
+uvicorn==0.40.0
+pydantic==2.12.5
+trafilatura==2.0.0
+python-dotenv==1.2.1

@@ -2,6 +2,7 @@ import config
 import rag
 from rag import RAGSystem
 
+import argparse
 import os
 import logging
 import asyncio
@@ -56,6 +57,7 @@ class AppState:
     available_models: list = []
     rag_initialized: bool = False
     rag_system: Optional[RAGSystem] = None
+    auto_init_path: Optional[str] = None  # Directory path from command-line
 
     # Streaming support
     sse_queues: dict = {}
@@ -153,6 +155,25 @@ def streaming_callback(content: str, start: bool, finish_reason: Optional[str]):
             logger.warning(f"Queue full for session {session_id}")
 
 
+async def initialize_rag_with_directory(directory_path: str):
+    """Initialize RAG system with a directory path."""
+    try:
+        if not os.path.exists(directory_path):
+            raise ValueError(f"Directory does not exist: {directory_path}")
+        if not os.path.isdir(directory_path):
+            raise ValueError(f"Path is not a directory: {directory_path}")
+
+        logger.info(f"Auto-initializing with directory: {directory_path}")
+        app_state.knowledge_base_path = directory_path
+        stats = app_state.rag_system.initialize(directory_path)
+        app_state.rag_initialized = True
+        logger.info(f"RAG system initialized successfully: {stats}")
+        return stats
+    except Exception as e:
+        logger.error(f"Error during auto-initialization: {e}", exc_info=True)
+        raise
+
+
 @app.on_event("startup")
 async def startup_event():
     """Initialize LLM connection and RAG system on startup"""
@@ -171,6 +192,20 @@ async def startup_event():
         # Get available models
         app_state.available_models = rag.get_available_models()
         logger.info(f"Available models: {app_state.available_models}")
+
+        # Auto-initialize if directory path was provided via command-line
+        if app_state.auto_init_path:
+            logger.info(
+                f"Auto-initialization requested for: {app_state.auto_init_path}"
+            )
+            try:
+                stats = await initialize_rag_with_directory(app_state.auto_init_path)
+                logger.info(
+                    f"Auto-initialization complete. Indexed {stats.get('indexed_files', 0)} files"
+                )
+            except Exception as e:
+                logger.error(f"Auto-initialization failed: {e}")
+                logger.warning("Server will continue but RAG not initialized")
 
     except Exception as e:
         logger.error(f"Failed to initialize system: {e}", exc_info=True)
@@ -209,7 +244,19 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 @app.get("/", response_class=HTMLResponse)
 async def welcome_page():
-    """Serve the welcome page"""
+    """Serve the welcome page or redirect to chat if already initialized"""
+    # If RAG is already initialized (via command-line), show chat page
+    if app_state.rag_initialized and app_state.knowledge_base_path:
+        logger.info("RAG already initialized, showing chat page")
+        try:
+            html_path = Path(__file__).parent / "html/chat.html"
+            with open(html_path, "r", encoding="utf-8") as f:
+                return f.read()
+        except FileNotFoundError:
+            logger.error("chat.html not found")
+            raise HTTPException(status_code=404, detail="Chat page not found")
+
+    # Otherwise show welcome page
     try:
         html_path = Path(__file__).parent / "html/welcome.html"
         with open(html_path, "r", encoding="utf-8") as f:
@@ -533,12 +580,71 @@ async def health_check():
     return health_status
 
 
+def parse_arguments():
+    """Parse command-line arguments"""
+    parser = argparse.ArgumentParser(
+        description="Local Knowledge Base Management System",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python server.py                    # Start with welcome page
+  python server.py -p /path/to/docs   # Auto-initialize with directory
+        """,
+    )
+    parser.add_argument(
+        "-p",
+        "--path",
+        type=str,
+        metavar="PATH",
+        help="Path to knowledge base directory (bypasses welcome page)",
+    )
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
     import uvicorn
+
+    # Parse command-line arguments
+    args = parse_arguments()
+
+    # Set auto-init path if provided
+    if args.path:
+        try:
+            normalized_path = os.path.normpath(args.path.strip())
+            normalized_path = os.path.abspath(normalized_path)
+
+            # Security check
+            forbidden_paths = ["/etc", "/sys", "/proc", "/root", "/boot"]
+            if any(normalized_path.startswith(fp) for fp in forbidden_paths):
+                logger.error(
+                    f"Access to system directories is forbidden: {normalized_path}"
+                )
+                exit(1)
+
+            # Existence check
+            if not os.path.exists(normalized_path):
+                logger.error(f"Directory does not exist: {normalized_path}")
+                exit(1)
+
+            if not os.path.isdir(normalized_path):
+                logger.error(f"Path is not a directory: {normalized_path}")
+                exit(1)
+
+            app_state.auto_init_path = normalized_path
+            logger.info(f"Auto-initialization enabled for: {normalized_path}")
+
+        except Exception as e:
+            logger.error(f"Invalid directory path: {e}")
+            exit(1)
 
     logger.info(f"Starting server on port {config.HTTP_PORT}")
     logger.info(f"Access the application at: http://localhost:{config.HTTP_PORT}")
     logger.info(f"API documentation at: http://localhost:{config.HTTP_PORT}/docs")
+
+    if app_state.auto_init_path:
+        logger.info(
+            f"Auto-initialization mode: Will analyze {app_state.auto_init_path} on startup"
+        )
 
     uvicorn.run(
         app,
