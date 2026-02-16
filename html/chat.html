@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Base Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Markdown renderer -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        .chat-container {
+            height: calc(100vh - 200px);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Markdown styling */
+        .markdown-content {
+            line-height: 1.6;
+        }
+
+        .markdown-content h1 {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-top: 1em;
+            margin-bottom: 0.5em;
+        }
+
+        .markdown-content h2 {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-top: 0.8em;
+            margin-bottom: 0.4em;
+        }
+
+        .markdown-content h3 {
+            font-size: 1.1em;
+            font-weight: bold;
+            margin-top: 0.6em;
+            margin-bottom: 0.3em;
+        }
+
+        .markdown-content p {
+            margin-bottom: 0.8em;
+        }
+
+        .markdown-content ul,
+        .markdown-content ol {
+            margin-left: 1.5em;
+            margin-bottom: 0.8em;
+        }
+
+        .markdown-content li {
+            margin-bottom: 0.3em;
+        }
+
+        .markdown-content code {
+            background-color: #f1f5f9;
+            padding: 0.2em 0.4em;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+
+        .markdown-content pre {
+            background-color: #1e293b;
+            color: #e2e8f0;
+            padding: 1em;
+            border-radius: 0.5em;
+            overflow-x: auto;
+            margin-bottom: 1em;
+        }
+
+        .markdown-content pre code {
+            background-color: transparent;
+            padding: 0;
+            color: inherit;
+        }
+
+        .markdown-content blockquote {
+            border-left: 4px solid #cbd5e1;
+            padding-left: 1em;
+            margin-left: 0;
+            margin-bottom: 1em;
+            color: #64748b;
+        }
+
+        .markdown-content a {
+            color: #3b82f6;
+            text-decoration: underline;
+        }
+
+        .markdown-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 1em;
+        }
+
+        .markdown-content th,
+        .markdown-content td {
+            border: 1px solid #e2e8f0;
+            padding: 0.5em;
+            text-align: left;
+        }
+
+        .markdown-content th {
+            background-color: #f8fafc;
+            font-weight: bold;
+        }
+
+        .typing-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            background-color: #94a3b8;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%,
+            60%,
+            100% {
+                transform: translateY(0);
+            }
+
+            30% {
+                transform: translateY(-10px);
+            }
+        }
+
+        .pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: .5;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gradient-to-br from-slate-50 to-slate-100 font-sans">
+
+    <div class="max-w-5xl mx-auto h-screen flex flex-col">
+        <!-- Header -->
+        <header class="bg-white shadow-sm border-b px-6 py-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <button id="back-btn"
+                        class="flex items-center text-gray-600 hover:text-gray-800 transition-colors">
+                        <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                        </svg>
+                        Back
+                    </button>
+                    <div class="h-6 w-px bg-gray-300"></div>
+                    <div>
+                        <h1 class="text-lg font-bold text-gray-800">Knowledge Base Chat</h1>
+                        <p class="text-xs text-gray-500" id="kb-path">Loading...</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <!-- Model Selector -->
+                    <div class="flex items-center space-x-2">
+                        <label for="model-select" class="text-sm text-gray-600">Model:</label>
+                        <select id="model-select"
+                            class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white">
+                            <option value="">Loading...</option>
+                        </select>
+                    </div>
+                    <span class="px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full font-medium">
+                        ● Online
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Chat Window -->
+        <div id="chat-window" class="chat-container overflow-y-auto px-6 py-6 space-y-4 flex-1">
+            <div class="flex justify-start">
+                <div class="bg-white border border-gray-200 text-gray-700 px-4 py-3 rounded-2xl max-w-[80%] shadow-sm">
+                    <div class="markdown-content">
+                        <p>Hello! I'm your knowledge base assistant. I can help you find information from your
+                            documents. What would you like to know?</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="bg-white border-t px-6 py-4">
+            <form id="chat-form" class="flex gap-3">
+                <textarea id="user-input" rows="1"
+                    class="flex-1 border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none transition-all"
+                    placeholder="Ask a question about your knowledge base..." required></textarea>
+                <button type="submit" id="send-btn"
+                    class="bg-purple-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-purple-700 transition-colors disabled:bg-purple-300 disabled:cursor-not-allowed self-end">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                    </svg>
+                </button>
+            </form>
+            <p class="text-xs text-gray-500 mt-2">
+                Press Enter to send, Shift+Enter for new line
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const chatWindow = document.getElementById('chat-window');
+        const sendBtn = document.getElementById('send-btn');
+        const backBtn = document.getElementById('back-btn');
+        const modelSelect = document.getElementById('model-select');
+        const kbPath = document.getElementById('kb-path');
+
+        // Configure marked options
+        marked.setOptions({
+            breaks: true,
+            gfm: true
+        });
+
+        // Auto-resize textarea
+        userInput.addEventListener('input', function () {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+
+        // Handle Enter key (send) vs Shift+Enter (new line)
+        userInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                // Use requestSubmit() which properly triggers form validation and submit event
+                // Falls back to click() on submit button for older browsers
+                if (chatForm.requestSubmit) {
+                    chatForm.requestSubmit();
+                } else {
+                    sendBtn.click();
+                }
+            }
+        });
+
+        // Back button handler
+        backBtn.addEventListener('click', async () => {
+            if (confirm('Are you sure you want to change the knowledge base directory? This will reset the current session.')) {
+                try {
+                    // Reset server state
+                    await fetch('/api/reset', { method: 'POST' });
+                } catch (error) {
+                    console.error('Error resetting server state:', error);
+                } finally {
+                    // Navigate to welcome page
+                    window.location.href = '/';
+                }
+            }
+        });
+
+        // Append message to chat
+        function appendMessage(role, content, isMarkdown = false) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
+
+            const innerDiv = document.createElement('div');
+            innerDiv.className = role === 'user'
+                ? 'bg-purple-600 text-white px-4 py-3 rounded-2xl max-w-[80%] shadow-md'
+                : 'bg-white border border-gray-200 text-gray-700 px-4 py-3 rounded-2xl max-w-[80%] shadow-sm';
+
+            if (isMarkdown && role === 'bot') {
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'markdown-content';
+                contentDiv.innerHTML = marked.parse(content);
+                innerDiv.appendChild(contentDiv);
+            } else {
+                innerDiv.textContent = content;
+            }
+
+            msgDiv.appendChild(innerDiv);
+            chatWindow.appendChild(msgDiv);
+
+            // Auto-scroll to bottom
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+
+            return { msgDiv, innerDiv };
+        }
+
+        // Create a bot message placeholder for streaming
+        function createBotMessagePlaceholder() {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'flex justify-start';
+
+            const innerDiv = document.createElement('div');
+            innerDiv.className = 'bg-white border border-gray-200 text-gray-700 px-4 py-3 rounded-2xl max-w-[80%] shadow-sm';
+
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'markdown-content';
+            contentDiv.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
+
+            innerDiv.appendChild(contentDiv);
+            msgDiv.appendChild(innerDiv);
+            chatWindow.appendChild(msgDiv);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+
+            return contentDiv;
+        }
+
+        // Load available models
+        async function loadModels() {
+            try {
+                const response = await fetch('/api/models');
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    modelSelect.innerHTML = '';
+                    data.models.forEach(model => {
+                        const option = document.createElement('option');
+                        option.value = model;
+                        option.textContent = model;
+                        if (model === data.default_model) {
+                            option.selected = true;
+                        }
+                        modelSelect.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load models:', error);
+                modelSelect.innerHTML = '<option value="">Error loading models</option>';
+            }
+        }
+
+        // Load system status
+        async function loadStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    if (data.knowledge_base_path) {
+                        kbPath.textContent = data.knowledge_base_path;
+                    }
+
+                    if (!data.rag_initialized) {
+                        alert('Knowledge base not initialized. Redirecting to welcome page...');
+                        window.location.href = '/';
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load status:', error);
+            }
+        }
+
+        // Handle chat submission with streaming
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // Show user message
+            appendMessage('user', message);
+            userInput.value = '';
+            userInput.style.height = 'auto';
+
+            // Disable UI
+            sendBtn.disabled = true;
+            userInput.disabled = true;
+
+            // Create placeholder for bot response
+            const contentDiv = createBotMessagePlaceholder();
+            let accumulatedResponse = '';
+            let isFirstChunk = true;
+
+            try {
+                const selectedModel = modelSelect.value;
+
+                // Use fetch with streaming
+                const response = await fetch('/api/query-stream', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        query: message,
+                        model: selectedModel
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+
+                    if (done) break;
+
+                    // Decode the chunk
+                    buffer += decoder.decode(value, { stream: true });
+
+                    // Process complete SSE messages
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || ''; // Keep incomplete line in buffer
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.slice(6));
+
+                                if (data.done) {
+                                    // Streaming complete
+                                    if (data.error) {
+                                        contentDiv.innerHTML = `<p class="text-red-600">Error: ${data.error}</p>`;
+                                    } else if (!accumulatedResponse && data.response) {
+                                        // Fallback: use complete response if no chunks were received
+                                        accumulatedResponse = data.response;
+                                        contentDiv.innerHTML = marked.parse(accumulatedResponse);
+                                    }
+                                    break;
+                                }
+
+                                if (data.content) {
+                                    // Remove typing indicator on first chunk
+                                    if (isFirstChunk) {
+                                        contentDiv.innerHTML = '';
+                                        isFirstChunk = false;
+                                    }
+
+                                    // Accumulate and render
+                                    accumulatedResponse += data.content;
+                                    contentDiv.innerHTML = marked.parse(accumulatedResponse);
+                                    chatWindow.scrollTop = chatWindow.scrollHeight;
+                                }
+                            } catch (parseError) {
+                                console.error('Error parsing SSE data:', parseError);
+                            }
+                        }
+                    }
+                }
+
+                // If no response was accumulated, show an error
+                if (!accumulatedResponse) {
+                    contentDiv.innerHTML = '<p class="text-gray-600">No response received from the server.</p>';
+                }
+
+            } catch (error) {
+                contentDiv.innerHTML = `<p class="text-red-600">Could not connect to the server. Please try again.</p>`;
+                console.error('Error:', error);
+            } finally {
+                sendBtn.disabled = false;
+                userInput.disabled = false;
+                userInput.focus();
+            }
+        });
+
+        // Initialize on page load
+        loadModels();
+        loadStatus();
+    </script>
+</body>
+
+</html>
